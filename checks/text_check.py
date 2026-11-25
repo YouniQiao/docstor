@@ -431,6 +431,23 @@ def find_zh_candidates(text: str, min_han: int = MIN_HAN, min_ratio: float = MIN
     return out
 
 
+FRAG_LIMIT = 3      # 问题描述里最多点名几段中文
+FRAG_WIDTH = 20     # 单段最多显示多少字
+
+
+def zh_fragments(texts, limit: int = FRAG_LIMIT):
+    """从若干行里抽出汉字片段（按出现顺序去重），返回 (点名字符串, 片段总数)。"""
+    runs: list[str] = []
+    for t in texts:
+        for m in re.finditer(r"[\u4e00-\u9fff]+", LINK_ADDR.sub("]", t or "")):
+            s = m.group(0)
+            if s not in runs:
+                runs.append(s)
+    named = "".join("「" + (r if len(r) <= FRAG_WIDTH else r[:FRAG_WIDTH] + "…") + "」"
+                    for r in runs[:limit])
+    return named, len(runs)
+
+
 def zh_key(text: str, source: str) -> str:
     """AI 结论的键：同一行同一来源稳定；改写后重新判。"""
     import hashlib
@@ -465,9 +482,16 @@ def check_zh_in_en(doc, ctx):
     if not hits:
         return []
     hits.sort(key=lambda x: x["line"])
+    # 描述里点名是哪几个中文，同事不点开也知道要改什么（「兼容」这种一个词最典型）
+    named, n_frag = zh_fragments([h["text"] for h in hits])
+    msg = f"英文文档里出现中文：{named}" if named else "英文文档里出现中文"
+    if n_frag > FRAG_LIMIT:
+        msg += " 等"
+    if len(hits) > 1:
+        msg += f"（共 {len(hits)} 处）"
     return [Issue(
         rule=RULE_ZH,
-        message="英文文档里出现中文（正文或代码注释）",
+        message=msg,
         severity="warn",
         locator={"line": hits[0]["line"], "lines": [h["line"] for h in hits][:20]},
         evidence={"hits": hits[:20], "total": len(hits)},
