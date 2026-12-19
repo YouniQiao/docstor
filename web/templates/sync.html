@@ -150,7 +150,7 @@ async function loadDays(){
   const days = d.days || [];
   const wrap = document.getElementById('days-wrap');
   if (!days.length){
-    wrap.innerHTML = '<div class="empty">还没有同步记录。每日 03:30 自动同步后，这里会按天记录官网文档的新增 / 修改 / 删除。</div>';
+    wrap.innerHTML = '<div class="empty">还没有同步记录。每日 01:00 自动同步后，这里会按天记录官网文档的新增 / 修改 / 删除。</div>';
     return;
   }
   wrap.innerHTML = `<table><thead><tr>
